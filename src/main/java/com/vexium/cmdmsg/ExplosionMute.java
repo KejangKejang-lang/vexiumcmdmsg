@@ -14,6 +14,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class ExplosionMute {
     private static boolean warned;
+    private static int dbgCount;
     private static Object emptyCache;
 
     private ExplosionMute() { }
@@ -118,6 +119,7 @@ public final class ExplosionMute {
         try {
             boolean ms = muted(p);
             boolean mp = particlesOff(p);
+            if (dbgCount++ < 20) plugin.getLogger().info("DEBUG ledakan -> " + p.getName() + " suaraOFF=" + ms + " partikelOFF=" + mp);
             if (!ms && !mp) return;
             StructureModifier<Object> m = e.getPacket().getModifier();
             boolean done = false;
