@@ -38,7 +38,6 @@ public final class ExplosionMute {
             "entity.firework_rocket.large_blast",
             "entity.firework_rocket.twinkle",
             "entity.wind_charge.wind_burst",
-            "block.respawn_anchor.charge",
             "block.respawn_anchor.deplete",
             "block.respawn_anchor.set_spawn"
     };
