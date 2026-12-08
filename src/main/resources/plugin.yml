@@ -1,0 +1,5 @@
+name: VexiumCmdMsg
+version: '${version}'
+main: com.vexium.cmdmsg.CmdMsgPlugin
+api-version: '1.21'
+depend: [ProtocolLib]
