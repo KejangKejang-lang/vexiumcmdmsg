@@ -18,6 +18,7 @@ public final class ExplosionMute {
     private ExplosionMute() { }
 
     public static void register(JavaPlugin plugin) {
+        registerSounds(plugin);
         ProtocolLibrary.getProtocolManager().addPacketListener(
                 new PacketAdapter(plugin, ListenerPriority.HIGHEST, PacketType.Play.Server.EXPLOSION) {
                     @Override
@@ -25,6 +26,52 @@ public final class ExplosionMute {
                         handle(plugin, e);
                     }
                 });
+    }
+
+    private static final String[] EXPLOSION_SOUNDS = {
+            "entity.generic.explode",
+            "entity.dragon_fireball.explode",
+            "entity.firework_rocket.blast",
+            "entity.firework_rocket.large_blast",
+            "entity.firework_rocket.twinkle",
+            "entity.wind_charge.wind_burst"
+    };
+
+    private static void registerSounds(Plugin plugin) {
+        ProtocolLibrary.getProtocolManager().addPacketListener(
+                new PacketAdapter(plugin, ListenerPriority.HIGHEST,
+                        PacketType.Play.Server.NAMED_SOUND_EFFECT,
+                        PacketType.Play.Server.ENTITY_SOUND) {
+                    @Override
+                    public void onPacketSending(PacketEvent e) {
+                        handleSound(plugin, e);
+                    }
+                });
+    }
+
+    private static void handleSound(Plugin plugin, PacketEvent e) {
+        Player p = e.getPlayer();
+        if (p == null) return;
+        try {
+            if (!muted(p)) return;
+            StructureModifier<Object> m = e.getPacket().getModifier();
+            for (int i = 0; i < m.size(); i++) {
+                Object v = m.readSafely(i);
+                if (v == null || !isSoundHolder(v)) continue;
+                String s = v.toString();
+                for (String k : EXPLOSION_SOUNDS) {
+                    if (s.contains(k)) {
+                        e.setCancelled(true);
+                        return;
+                    }
+                }
+            }
+        } catch (Throwable ex) {
+            if (!warned) {
+                warned = true;
+                plugin.getLogger().warning("Gagal memfilter suara ledakan: " + ex);
+            }
+        }
     }
 
     private static boolean muted(Player p) {
