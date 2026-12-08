@@ -6,6 +6,7 @@ import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.PacketAdapter;
 import com.comphenix.protocol.events.PacketEvent;
 import com.comphenix.protocol.reflect.StructureModifier;
+import com.comphenix.protocol.wrappers.WrappedParticle;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -19,6 +20,7 @@ public final class ExplosionMute {
 
     public static void register(JavaPlugin plugin) {
         registerSounds(plugin);
+        registerParticles(plugin);
         ProtocolLibrary.getProtocolManager().addPacketListener(
                 new PacketAdapter(plugin, ListenerPriority.HIGHEST, PacketType.Play.Server.EXPLOSION) {
                     @Override
@@ -84,12 +86,39 @@ public final class ExplosionMute {
                 "players." + p.getUniqueId() + ".explosion_sounds", true);
     }
 
+    private static boolean particlesOff(Player p) {
+        Plugin s = Bukkit.getPluginManager().getPlugin("Settings");
+        if (s == null || !s.isEnabled()) return false;
+        return !s.getConfig().getBoolean(
+                "players." + p.getUniqueId() + ".explosion_particles", true);
+    }
+
+    private static Object airParticleCache;
+
+    private static Object airParticle() throws Exception {
+        if (airParticleCache != null) return airParticleCache;
+        Object block = Class.forName("net.minecraft.core.particles.ParticleTypes")
+                .getField("BLOCK").get(null);
+        Object air = Class.forName("net.minecraft.world.level.block.Blocks")
+                .getField("AIR").get(null);
+        Object state = air.getClass().getMethod("defaultBlockState").invoke(air);
+        Class<?> opt = Class.forName("net.minecraft.core.particles.BlockParticleOption");
+        for (java.lang.reflect.Constructor<?> c : opt.getConstructors()) {
+            if (c.getParameterCount() == 2) {
+                airParticleCache = c.newInstance(block, state);
+                return airParticleCache;
+            }
+        }
+        throw new IllegalStateException("BlockParticleOption tidak cocok");
+    }
+
     private static void handle(Plugin plugin, PacketEvent e) {
         Player p = e.getPlayer();
         if (p == null) return;
         try {
-            if (!muted(p)) return;
-            Object empty = emptyHolder();
+            boolean ms = muted(p);
+            boolean mp = particlesOff(p);
+            if (!ms && !mp) return;
             StructureModifier<Object> m = e.getPacket().getModifier();
             boolean done = false;
             StringBuilder diag = new StringBuilder();
@@ -97,19 +126,55 @@ public final class ExplosionMute {
                 Object v = m.readSafely(i);
                 diag.append(i).append('=')
                         .append(v == null ? "null" : v.getClass().getName()).append("; ");
-                if (v != null && isSoundHolder(v)) {
-                    m.write(i, empty);
+                if (v == null) continue;
+                if (ms && isSoundHolder(v)) {
+                    m.write(i, emptyHolder());
+                    done = true;
+                } else if (mp && implementsName(v.getClass(),
+                        "net.minecraft.core.particles.ParticleOptions")) {
+                    m.write(i, airParticle());
+                    done = true;
+                } else if (mp && v.getClass().getSimpleName().equals("WeightedList")) {
+                    m.write(i, v.getClass().getMethod("of").invoke(null));
                     done = true;
                 }
             }
             if (!done && !warned) {
                 warned = true;
-                plugin.getLogger().warning("Field suara ledakan tidak ditemukan: " + diag);
+                plugin.getLogger().warning("Field ledakan tidak ditemukan: " + diag);
             }
         } catch (Throwable t) {
             if (!warned) {
                 warned = true;
-                plugin.getLogger().warning("Gagal membisukan ledakan: " + t);
+                plugin.getLogger().warning("Gagal memproses ledakan: " + t);
+            }
+        }
+    }
+
+    private static void registerParticles(Plugin plugin) {
+        ProtocolLibrary.getProtocolManager().addPacketListener(
+                new PacketAdapter(plugin, ListenerPriority.HIGHEST,
+                        PacketType.Play.Server.WORLD_PARTICLES) {
+                    @Override
+                    public void onPacketSending(PacketEvent e) {
+                        handleParticle(plugin, e);
+                    }
+                });
+    }
+
+    private static void handleParticle(Plugin plugin, PacketEvent e) {
+        Player p = e.getPlayer();
+        if (p == null) return;
+        try {
+            if (!particlesOff(p)) return;
+            WrappedParticle wp = e.getPacket().getNewParticles().readSafely(0);
+            if (wp == null) return;
+            String name = String.valueOf(wp.getParticle()).toLowerCase();
+            if (name.contains("explosion")) e.setCancelled(true);
+        } catch (Throwable ex) {
+            if (!warned) {
+                warned = true;
+                plugin.getLogger().warning("Gagal memfilter partikel ledakan: " + ex);
             }
         }
     }
