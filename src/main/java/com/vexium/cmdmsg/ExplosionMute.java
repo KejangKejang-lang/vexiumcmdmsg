@@ -34,7 +34,7 @@ public final class ExplosionMute {
                 "players." + p.getUniqueId() + ".explosion_sounds", true);
     }
 
-    private static void handle(JavaPlugin plugin, PacketEvent e) {
+    private static void handle(Plugin plugin, PacketEvent e) {
         Player p = e.getPlayer();
         if (p == null) return;
         try {
