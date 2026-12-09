@@ -28,6 +28,7 @@ public class CmdMsgPlugin extends JavaPlugin {
                     }
                 });
         ExplosionMute.register(this);
+        TotemMute.register(this);
         getLogger().info("VexiumCmdMsg aktif.");
     }
 
