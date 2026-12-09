@@ -64,7 +64,7 @@ public final class TotemMute {
                         .getEntityFromID(viewer.getWorld(), id);
                 if (ent == null) return;
                 viewer.playSound(ent.getLocation(), Sound.ITEM_TOTEM_USE,
-                        SoundCategory.MASTER, 1f, 1f);
+                        SoundCategory.PLAYERS, 1f, 1f);
             }, null);
         } catch (Throwable ex) {
             if (!warned) {
