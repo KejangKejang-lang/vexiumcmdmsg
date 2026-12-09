@@ -56,7 +56,6 @@ public final class TotemMute {
             byte status = pk.getBytes().read(0);
             if (status != 35) return;
             int id = pk.getIntegers().read(0);
-            if (id == viewer.getEntityId()) return;     // totem pop sendiri tetap normal
             if (!particlesOff(viewer)) return;
             e.setCancelled(true);                        // buang partikel + suara bawaan
             viewer.getScheduler().run(plugin, t -> {     // suaranya dimainkan manual
